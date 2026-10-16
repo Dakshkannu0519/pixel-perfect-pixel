@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, ArrowLeft, Check, Download, FileText, Info, Loader2, Play, Sparkles, Server, FileVideo } from "lucide-react";
 import type { Source } from "./Hero";
-import { STAGES, backendConfigured, createJob, getJob, type ClipConfig, type Job, type Clip } from "@/lib/api";
+import { STAGES, backendConfigured, createJob, getJob, downloadFile, rememberJobId, type ClipConfig, type Job, type Clip } from "@/lib/api";
 import { formatDuration } from "@/lib/youtube";
 
 type Opt<T> = { value: T; label: string; hint?: string };
@@ -42,6 +42,7 @@ export function Workspace({ source, onReset }: { source: Source; onReset: () => 
         config,
         source.kind === "file" ? setUploadProgress : undefined,
       );
+      rememberJobId(id);
       setJob({ id, status: "queued" });
       setPhase("processing");
     } catch (e) {
@@ -198,25 +199,67 @@ function Processing({ job, error, onRetry }: { job: Job | null; error: string | 
   );
 }
 
-function Results({ job }: { job: Job }) {
+/** Results are exported so this tab can restore existing clips after a reload/back navigation. */
+export function Results({ job }: { job: Job }) {
   const clips = job.clips ?? [];
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  async function save(url: string | null | undefined, filename: string, key: string) {
+    if (downloading) return;
+    if (!url) {
+      setDownloadError("The download is not available yet. Please try again shortly.");
+      return;
+    }
+    setDownloading(key);
+    setDownloadError(null);
+    try {
+      await downloadFile(url, filename);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : "Download failed. Please try again.");
+    } finally {
+      setDownloading(null);
+    }
+  }
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div><h2 className="text-3xl font-bold">Your clips are ready</h2><p className="text-muted-foreground">{clips.length} clips generated</p></div>
-        <a href={job.zip_url ?? undefined} aria-disabled={!job.zip_url}
-          className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold ${job.zip_url ? "bg-brand text-primary-foreground" : "pointer-events-none bg-elevated text-muted-foreground"}`}>
-          <Download className="size-4" /> Download All
-        </a>
+        <div>
+          <h2 className="text-3xl font-bold">Your clips are ready</h2>
+          <p className="text-muted-foreground">{clips.length} clips generated</p>
+        </div>
+        <button type="button"
+          disabled={!job.zip_url || downloading !== null}
+          onClick={() => void save(job.zip_url, `ClipForge_AI_${job.id.slice(0, 8)}_all_clips.zip`, "all")}
+          className="bg-brand inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">
+          {downloading === "all" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+          {downloading === "all" ? "Preparing download..." : "Download All (.ZIP)"}
+        </button>
       </div>
+      <p className="mb-4 text-sm text-muted-foreground">Downloads stay on this page. If you refresh this tab, ClipForge will try to restore your clips while the server still has them.</p>
+      {downloadError && (
+        <div role="alert" className="mb-5 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+          {downloadError}
+        </div>
+      )}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {clips.map((c, i) => <ClipCard key={c.id} clip={c} i={i} />)}
+        {clips.map((c, i) => <ClipCard key={c.id} clip={c} i={i}
+          busy={downloading !== null}
+          saving={downloading === c.id}
+          onDownload={() => void save(c.download_url, `ClipForge_AI_clip_${c.id}.mp4`, c.id)} />)}
       </div>
     </motion.div>
   );
 }
 
-function ClipCard({ clip, i }: { clip: Clip; i: number }) {
+function ClipCard({ clip, i, busy, saving, onDownload }: {
+  clip: Clip;
+  i: number;
+  busy: boolean;
+  saving: boolean;
+  onDownload: () => void;
+}) {
   const [play, setPlay] = useState(false);
   const [showT, setShowT] = useState(false);
   return (
@@ -224,7 +267,7 @@ function ClipCard({ clip, i }: { clip: Clip; i: number }) {
       className="surface-card group overflow-hidden rounded-3xl transition-all hover:-translate-y-1 hover:border-primary/40">
       <div className="relative aspect-video bg-surface">
         {play ? <video src={clip.video_url} controls autoPlay className="size-full object-contain" /> : (
-          <button onClick={() => setPlay(true)} className="flex size-full items-center justify-center" aria-label={`Preview ${clip.title}`}>
+          <button type="button" onClick={() => setPlay(true)} className="flex size-full items-center justify-center" aria-label={`Preview ${clip.title}`}>
             <video src={`${clip.video_url}#t=0.5`} preload="metadata" muted className="absolute inset-0 size-full object-cover opacity-60" />
             <span className="relative flex size-12 items-center justify-center rounded-full bg-foreground/90 text-background"><Play className="size-5 fill-current" /></span>
           </button>
@@ -232,7 +275,10 @@ function ClipCard({ clip, i }: { clip: Clip; i: number }) {
       </div>
       <div className="p-5">
         <h3 className="font-semibold">{clip.title}</h3>
-        <p className="mt-1 font-mono text-xs text-muted-foreground">{formatDuration(clip.start)} – {formatDuration(clip.end)} · {formatDuration(clip.duration)}</p>
+        <p className="mt-1 font-mono text-xs text-muted-foreground">
+          {formatDuration(clip.start)} – {formatDuration(clip.end)} · {formatDuration(clip.duration)}
+          {clip.output_resolution ? ` · ${clip.output_resolution}` : ""}
+        </p>
         <p className="mt-3 text-sm text-muted-foreground"><span className="text-foreground">Opening hook:</span> {clip.hook}</p>
         <div className="mt-4" title="Speech-based editorial hook-quality rubric. This is not an observed retention rate, view estimate, or engagement percentage.">
           <div className="flex items-center justify-between text-xs"><span className="inline-flex items-center gap-1 text-muted-foreground">Hook quality (estimated) <Info className="size-3" /></span><span className="font-semibold">{clip.score > 0 ? `${clip.score}/100` : "Not rated"}</span></div>
@@ -241,11 +287,12 @@ function ClipCard({ clip, i }: { clip: Clip; i: number }) {
           {clip.score_factors?.length ? <p className="mt-1 text-xs text-muted-foreground">Signals: {clip.score_factors.slice(0, 3).join(" · ")}</p> : null}
         </div>
         <div className="mt-5 flex gap-2">
-          <a href={clip.download_url} download
-            className="bg-brand inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-primary-foreground opacity-90 transition group-hover:opacity-100 group-hover:shadow-glow">
-            <Download className="size-4" /> Download MP4
-          </a>
-          {clip.transcript && <button onClick={() => setShowT(!showT)} className="rounded-xl border border-border px-3 text-sm" aria-expanded={showT}><FileText className="size-4" /><span className="sr-only">View Transcript</span></button>}
+          <button type="button" onClick={onDownload} disabled={busy}
+            className="bg-brand inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-primary-foreground opacity-90 transition group-hover:opacity-100 group-hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-40">
+            {saving ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+            {saving ? "Downloading..." : "Download MP4"}
+          </button>
+          {clip.transcript && <button type="button" onClick={() => setShowT(!showT)} className="rounded-xl border border-border px-3 text-sm" aria-expanded={showT}><FileText className="size-4" /><span className="sr-only">View Transcript</span></button>}
         </div>
         {showT && <p className="mt-3 max-h-40 overflow-auto rounded-xl bg-surface p-3 text-xs text-muted-foreground">{clip.transcript}</p>}
       </div>

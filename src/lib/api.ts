@@ -24,7 +24,7 @@ export type Clip = {
   id: string; title: string; duration: number; start: number; end: number;
   hook: string; score: number; video_url: string; download_url: string; transcript?: string;
   score_method?: string; score_factors?: string[]; score_confidence?: "low" | "medium" | "unrated";
-  captions_burned_in?: boolean;
+  captions_burned_in?: boolean; output_resolution?: string;
 };
 export type Job = {
   id: string; status: "queued" | "running" | "done" | "failed";
@@ -87,4 +87,57 @@ export async function getJob(id: string): Promise<Job> {
   const res = await fetch(`${API_URL}/jobs/${encodeURIComponent(id)}`);
   if (!res.ok) throw new Error(`Couldn't read job status (${res.status})`);
   return res.json();
+}
+
+
+/** Download a backend file without navigating the current ClipForge page.
+ *  Errors remain on the results page so users can retry without losing clips.
+ */
+export async function downloadFile(url: string, filename: string): Promise<void> {
+  if (!url || !/^https?:\/\//i.test(url)) {
+    throw new Error("The download link is not available yet. Please try again.");
+  }
+  const response = await fetch(url, { method: "GET", mode: "cors" });
+  if (!response.ok) {
+    throw new Error(
+      response.status === 404
+        ? "This file is no longer on the server. Clips are temporary; please generate them again."
+        : `Download failed (server returned ${response.status}). Please try again.`,
+    );
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json")) {
+    throw new Error("The server returned an unexpected response instead of your file.");
+  }
+  const blob = await response.blob();
+  if (blob.size === 0) throw new Error("The server returned an empty file.");
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  try {
+    link.click();
+  } finally {
+    // Give the browser time to hand the data to its download manager.
+    window.setTimeout(() => {
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    }, 60_000);
+  }
+}
+
+export const LAST_JOB_KEY = "clipforge.lastJobId.v5";
+export function rememberJobId(id: string): void {
+  try { window.sessionStorage.setItem(LAST_JOB_KEY, id); } catch { /* Storage may be disabled */ }
+}
+export function forgetJobId(): void {
+  try { window.sessionStorage.removeItem(LAST_JOB_KEY); } catch { /* Storage may be disabled */ }
+}
+export function readRememberedJobId(): string | null {
+  try {
+    const id = window.sessionStorage.getItem(LAST_JOB_KEY);
+    return id && /^[a-f0-9]{32}$/.test(id) ? id : null;
+  } catch { return null; }
 }
