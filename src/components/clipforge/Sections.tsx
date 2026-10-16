@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Captions, Download, Github, Heart, RectangleHorizontal, Scissors, ScanSearch, Sparkles, Link2, Wand2, Clapperboard } from "lucide-react";
+import { Captions, Download, Github, Heart, RectangleHorizontal, Scissors, ScanSearch, Sparkles, Upload, Wand2, Clapperboard } from "lucide-react";
 import { GITHUB_URL } from "@/lib/config";
 import { Logo } from "./Logo";
 
@@ -17,7 +17,7 @@ function Heading({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?
 
 export function HowItWorks() {
   const steps = [
-    { icon: Link2, t: "Drop Your Link", d: "Paste a supported YouTube URL or upload an authorized video." },
+    { icon: Upload, t: "Upload Your Video", d: "Choose a video you have permission to edit, up to 20 minutes." },
     { icon: Wand2, t: "Let AI Find the Magic", d: "AI analyzes the content and identifies potential highlights." },
     { icon: Clapperboard, t: "Preview. Download. Create.", d: "Review generated clips and export your favorites." },
   ];
@@ -43,7 +43,7 @@ export function Features() {
   const f = [
     { icon: ScanSearch, t: "AI Highlight Detection", d: "Find compelling moments without watching hours of footage." },
     { icon: Scissors, t: "Smart Video Clipping", d: "Transform long videos into short-form content." },
-    { icon: Captions, t: "Automatic Captions", d: "Make every word count with synchronized subtitles." },
+    { icon: Captions, t: "Automatic Captions", d: "Add clean, synchronized subtitles when speech is present." },
     { icon: Download, t: "Creator-Ready Exports", d: "Download professional clips in high-quality MP4." },
     { icon: RectangleHorizontal, t: "Multiple Aspect Ratios", d: "Create content for Shorts, Reels, and more." },
     { icon: Heart, t: "Built for Creators", d: "An accessible workspace designed around your workflow." },
@@ -92,7 +92,7 @@ export function ProductPreview() {
                 </div>
               </div>
             ))}
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-3 text-xs text-muted-foreground"><Download className="size-3.5" /> Export MP4 · 1080p</div>
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-3 text-xs text-muted-foreground"><Download className="size-3.5" /> Export MP4 · 720p test quality</div>
           </div>
         </div>
       </motion.div>

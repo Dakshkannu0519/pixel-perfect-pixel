@@ -10,7 +10,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "ClipForge AI — Find the Moment. Forge the Clip." },
-      { name: "description", content: "Turn long YouTube videos into scroll-stopping short clips with AI. Free, open source, built for creators." },
+      { name: "description", content: "Turn videos up to 20 minutes into short clips with optional captions and speech-based hook scores. Built for creators." },
       { property: "og:title", content: "ClipForge AI — Find the Moment. Forge the Clip." },
       { property: "og:description", content: "Turn long-form videos into scroll-stopping short clips with intelligent AI." },
       { property: "og:type", content: "website" },

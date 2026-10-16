@@ -23,6 +23,8 @@ export type Stage = (typeof STAGES)[number][0];
 export type Clip = {
   id: string; title: string; duration: number; start: number; end: number;
   hook: string; score: number; video_url: string; download_url: string; transcript?: string;
+  score_method?: string; score_factors?: string[]; score_confidence?: "low" | "medium" | "unrated";
+  captions_burned_in?: boolean;
 };
 export type Job = {
   id: string; status: "queued" | "running" | "done" | "failed";
@@ -44,7 +46,14 @@ export async function createJob(source: { url?: string; file?: File }, config: C
       body: JSON.stringify({ source_url: source.url, config }),
     });
   }
-  if (!res.ok) throw new Error((await res.text()) || `Server error ${res.status}`);
+  if (!res.ok) {
+    let message = `Server error ${res.status}`;
+    try {
+      const data = (await res.json()) as { detail?: string | { msg?: string }[] };
+      if (typeof data.detail === "string") message = data.detail;
+    } catch { /* Keep the HTTP status message if the server returned no JSON. */ }
+    throw new Error(message);
+  }
   return ((await res.json()) as { job_id: string }).job_id;
 }
 

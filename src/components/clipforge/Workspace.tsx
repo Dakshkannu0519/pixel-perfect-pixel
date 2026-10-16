@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, ArrowLeft, Check, Download, FileText, Info, Loader2, Play, Sparkles, Server, FileVideo } from "lucide-react";
-import { toast } from "sonner";
 import type { Source } from "./Hero";
 import { STAGES, backendConfigured, createJob, getJob, type ClipConfig, type Job, type Clip } from "@/lib/api";
 import { formatDuration } from "@/lib/youtube";
@@ -72,6 +71,7 @@ export function Workspace({ source, onReset }: { source: Source; onReset: () => 
             <SourcePanel source={source} />
             <div className="surface-card rounded-3xl p-6">
               <h2 className="text-2xl font-bold">Configure your clips</h2>
+              <p className="mt-2 text-sm text-muted-foreground">Maximum source length: 20 minutes. Captions require clear spoken audio.</p>
               <div className="mt-6 space-y-6">
                 {groups.map((g) => (
                   <fieldset key={g.key}>
@@ -109,7 +109,7 @@ export function Workspace({ source, onReset }: { source: Source; onReset: () => 
             </div>
           </motion.div>
         )}
-        {phase === "processing" && <Processing key="proc" job={job} error={error} />}
+        {phase === "processing" && <Processing key="proc" job={job} error={error} onRetry={() => { setPhase("config"); setError(null); setJob(null); }} />}
         {phase === "done" && job && <Results key="done" job={job} />}
       </AnimatePresence>
     </section>
@@ -140,7 +140,7 @@ function SourcePanel({ source }: { source: Source }) {
   );
 }
 
-function Processing({ job, error }: { job: Job | null; error: string | null }) {
+function Processing({ job, error, onRetry }: { job: Job | null; error: string | null; onRetry: () => void }) {
   const idx = Math.max(0, STAGES.findIndex(([k]) => k === job?.stage));
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="surface-card mx-auto max-w-2xl rounded-3xl p-8">
@@ -163,7 +163,11 @@ function Processing({ job, error }: { job: Job | null; error: string | null }) {
           );
         })}
       </ol>
-      {error && <p role="alert" className="mt-6 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+      {error && <div className="mt-6 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+        <p role="alert">{error}</p>
+        <p className="mt-2 text-xs">If speech recognition fails, return to settings and select Captions: None while we investigate.</p>
+        <button type="button" onClick={onRetry} className="mt-3 rounded-lg border border-destructive/40 px-3 py-2 text-sm font-semibold">Back to settings</button>
+      </div>}
     </motion.div>
   );
 }
@@ -203,15 +207,17 @@ function ClipCard({ clip, i }: { clip: Clip; i: number }) {
       <div className="p-5">
         <h3 className="font-semibold">{clip.title}</h3>
         <p className="mt-1 font-mono text-xs text-muted-foreground">{formatDuration(clip.start)} – {formatDuration(clip.end)} · {formatDuration(clip.duration)}</p>
-        <p className="mt-3 text-sm text-muted-foreground"><span className="text-foreground">Hook:</span> {clip.hook}</p>
-        <div className="mt-4" title="AI-estimated score based on content structure and hook strength. Actual performance may vary.">
-          <div className="flex items-center justify-between text-xs"><span className="inline-flex items-center gap-1 text-muted-foreground">Engagement Potential <Info className="size-3" /></span><span className="font-semibold">{clip.score}/100</span></div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-elevated"><div className="bg-brand h-full" style={{ width: `${clip.score}%` }} /></div>
+        <p className="mt-3 text-sm text-muted-foreground"><span className="text-foreground">Opening hook:</span> {clip.hook}</p>
+        <div className="mt-4" title="Speech-based editorial hook-quality rubric. This is not an observed retention rate, view estimate, or engagement percentage.">
+          <div className="flex items-center justify-between text-xs"><span className="inline-flex items-center gap-1 text-muted-foreground">Hook quality (estimated) <Info className="size-3" /></span><span className="font-semibold">{clip.score > 0 ? `${clip.score}/100` : "Not rated"}</span></div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-elevated"><div className="bg-brand h-full" style={{ width: `${clip.score > 0 ? clip.score : 0}%` }} /></div>
+          <p className="mt-2 text-xs text-muted-foreground">Editorial score, not a measured viewer-retention percentage.</p>
+          {clip.score_factors?.length ? <p className="mt-1 text-xs text-muted-foreground">Signals: {clip.score_factors.slice(0, 3).join(" · ")}</p> : null}
         </div>
         <div className="mt-5 flex gap-2">
-          <a href={clip.download_url} download onClick={() => toast.success("Download started")}
+          <a href={clip.download_url} download
             className="bg-brand inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-primary-foreground opacity-90 transition group-hover:opacity-100 group-hover:shadow-glow">
-            <Download className="size-4" /> Download 1080p
+            <Download className="size-4" /> Download MP4
           </a>
           {clip.transcript && <button onClick={() => setShowT(!showT)} className="rounded-xl border border-border px-3 text-sm" aria-expanded={showT}><FileText className="size-4" /><span className="sr-only">View Transcript</span></button>}
         </div>
