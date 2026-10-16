@@ -12,7 +12,7 @@ const groups: { key: keyof ClipConfig; title: string; options: Opt<any>[] }[] = 
   { key: "count", title: "Number of clips", options: [3, 4, 5].map((v) => ({ value: v, label: `${v} clips` })) },
   { key: "aspect", title: "Aspect ratio", options: [
     { value: "9:16", label: "9:16", hint: "Vertical" }, { value: "16:9", label: "16:9", hint: "Landscape" }, { value: "1:1", label: "1:1", hint: "Square" }] },
-  { key: "captions", title: "Captions", options: ["none", "minimal", "bold", "dynamic"].map((v) => ({ value: v, label: v[0].toUpperCase() + v.slice(1) })) },
+  { key: "captions", title: "Captions", options: ["none", "minimal", "bold", "dynamic"].map((v) => ({ value: v, label: v.charAt(0).toUpperCase() + v.slice(1) })) },
   { key: "language", title: "Language", options: [
     { value: "auto", label: "Auto Detect" }, { value: "en", label: "English" }, { value: "hi", label: "Hindi" }, { value: "hinglish", label: "Hinglish" }] },
   { key: "contentType", title: "Content type", options: [
