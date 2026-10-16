@@ -1,24 +1,44 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { CinematicBackground } from "@/components/clipforge/Background";
+import { Nav } from "@/components/clipforge/Nav";
+import { Hero, type Source } from "@/components/clipforge/Hero";
+import { Workspace } from "@/components/clipforge/Workspace";
+import { Features, Footer, HowItWorks, OpenSource, ProductPreview } from "@/components/clipforge/Sections";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "ClipForge AI — Find the Moment. Forge the Clip." },
+      { name: "description", content: "Turn long YouTube videos into scroll-stopping short clips with AI. Free, open source, built for creators." },
+      { property: "og:title", content: "ClipForge AI — Find the Moment. Forge the Clip." },
+      { property: "og:description", content: "Turn long-form videos into scroll-stopping short clips with intelligent AI." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
+  const [source, setSource] = useState<Source | null>(null);
+  const pick = (s: Source | null) => { setSource(s); window.scrollTo({ top: 0, behavior: "smooth" }); };
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="relative min-h-screen overflow-x-hidden">
+      <CinematicBackground />
+      <Nav />
+      <main>
+        {source ? <Workspace source={source} onReset={() => pick(null)} /> : (
+          <>
+            <Hero onSource={pick} />
+            <div id="workspace" className="scroll-mt-28"><ProductPreview /></div>
+          </>
+        )}
+        <HowItWorks />
+        <Features />
+        <OpenSource />
+      </main>
+      <Footer />
     </div>
   );
 }
