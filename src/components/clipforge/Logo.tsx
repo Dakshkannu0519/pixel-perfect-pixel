@@ -24,7 +24,7 @@ export function LogoIcon({ size = 32, animated = false }: { size?: number; anima
           strokeLinecap="round"
           opacity={0.55 - i * 0.12}
           initial={anim ? { pathLength: 0, x: -6 } : false}
-          animate={anim ? { pathLength: 1, x: 0 } : undefined}
+          animate={anim ? { pathLength: 1, x: 0 } : {}}
           transition={{ delay: 0.3 + i * 0.08, duration: 0.6, ease: "easeOut" }}
         />
       ))}
@@ -32,7 +32,7 @@ export function LogoIcon({ size = 32, animated = false }: { size?: number; anima
         d="M13 8.5 33 20 13 31.5Z"
         fill={`url(#${id}g)`}
         initial={anim ? { opacity: 0, x: -8, filter: "blur(4px)" } : false}
-        animate={anim ? { opacity: 1, x: 0, filter: "blur(0px)" } : undefined}
+        animate={anim ? { opacity: 1, x: 0, filter: "blur(0px)" } : {}}
         transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
       />
       {/* blade cut */}
@@ -42,7 +42,7 @@ export function LogoIcon({ size = 32, animated = false }: { size?: number; anima
         strokeWidth="3.4"
         strokeLinecap="round"
         initial={anim ? { pathLength: 0 } : false}
-        animate={anim ? { pathLength: 1 } : undefined}
+        animate={anim ? { pathLength: 1 } : {}}
         transition={{ delay: 0.55, duration: 0.35, ease: "easeIn" }}
       />
       <motion.path
@@ -51,7 +51,7 @@ export function LogoIcon({ size = 32, animated = false }: { size?: number; anima
         strokeWidth="1.1"
         strokeLinecap="round"
         initial={anim ? { pathLength: 0 } : false}
-        animate={anim ? { pathLength: 1 } : undefined}
+        animate={anim ? { pathLength: 1 } : {}}
         transition={{ delay: 0.6, duration: 0.35, ease: "easeIn" }}
       />
     </svg>
