@@ -33,12 +33,38 @@ export type Job = {
 
 export const backendConfigured = () => Boolean(API_URL);
 
-export async function createJob(source: { url?: string; file?: File }, config: ClipConfig): Promise<string> {
+export async function createJob(source: { url?: string; file?: File }, config: ClipConfig, onUploadProgress?: (percent: number) => void): Promise<string> {
   let res: Response;
   if (source.file) {
     const fd = new FormData();
     fd.append("file", source.file);
     fd.append("config", JSON.stringify(config));
+    // XMLHttpRequest exposes real upload-byte progress (fetch does not).
+    if (onUploadProgress) {
+      return new Promise<string>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `${API_URL.replace(/\/$/, "")}/jobs/upload`);
+        xhr.timeout = 10 * 60 * 1000;
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable && event.total > 0) {
+            onUploadProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+          }
+        };
+        xhr.onload = () => {
+          let data: { job_id?: string; detail?: string } | null = null;
+          try { data = JSON.parse(xhr.responseText); } catch { /* Non-JSON error */ }
+          if (xhr.status >= 200 && xhr.status < 300 && data?.job_id) {
+            onUploadProgress(100);
+            resolve(data.job_id);
+          } else {
+            reject(new Error(typeof data?.detail === "string" ? data.detail : `Upload failed (${xhr.status})`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Network error while uploading video."));
+        xhr.ontimeout = () => reject(new Error("Upload timed out. Please try again."));
+        xhr.send(fd);
+      });
+    }
     res = await fetch(`${API_URL}/jobs/upload`, { method: "POST", body: fd });
   } else {
     res = await fetch(`${API_URL}/jobs`, {

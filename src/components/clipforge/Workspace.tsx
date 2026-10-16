@@ -24,19 +24,31 @@ const DEFAULTS: ClipConfig = { duration: 30, count: 4, aspect: "9:16", captions:
 export function Workspace({ source, onReset }: { source: Source; onReset: () => void }) {
   const [config, setConfig] = useState<ClipConfig>(DEFAULTS);
   const [consent, setConsent] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [phase, setPhase] = useState<"config" | "processing" | "done">("config");
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
   const configured = backendConfigured();
 
   async function start() {
+    if (uploading) return;
     setError(null);
+    setUploading(true);
+    setUploadProgress(source.kind === "file" ? 0 : null);
     try {
-      const id = await createJob(source.kind === "youtube" ? { url: source.url } : { file: source.file }, config);
+      const id = await createJob(
+        source.kind === "youtube" ? { url: source.url } : { file: source.file },
+        config,
+        source.kind === "file" ? setUploadProgress : undefined,
+      );
       setJob({ id, status: "queued" });
       setPhase("processing");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't start processing.");
+    } finally {
+      setUploading(false);
+      setUploadProgress(null);
     }
   }
 
@@ -102,9 +114,23 @@ export function Workspace({ source, onReset }: { source: Source; onReset: () => 
                 </div>
               )}
               {error && <p role="alert" className="mt-4 flex items-center gap-2 text-sm text-destructive"><AlertTriangle className="size-4" />{error}</p>}
-              <button onClick={start} disabled={!consent || !configured}
+              {uploading && (
+                <div role="status" aria-live="polite" className="mt-5 rounded-xl border border-primary/30 bg-primary/5 p-4">
+                  <div className="flex items-center justify-between gap-3 text-sm font-medium">
+                    <span>{uploadProgress === 100 ? "Upload complete. Waiting for server..." : "Uploading your video..."}</span>
+                    <span>{uploadProgress === null ? "Please wait" : `${uploadProgress}%`}</span>
+                  </div>
+                  <div role="progressbar" aria-label="Video upload" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress ?? undefined}
+                    className="mt-3 h-2 overflow-hidden rounded-full bg-elevated">
+                    <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${uploadProgress ?? 0}%` }} />
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">Please keep this page open. Larger files take longer. You only need to click once.</p>
+                </div>
+              )}
+              <button onClick={start} disabled={!consent || !configured || uploading}
                 className="bg-brand mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl font-semibold text-primary-foreground transition-all hover:shadow-glow disabled:cursor-not-allowed disabled:opacity-40">
-                <Sparkles className="size-4" /> Generate AI Clips
+                {uploading ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                {uploading ? "Uploading, please wait..." : "Generate AI Clips"}
               </button>
             </div>
           </motion.div>
